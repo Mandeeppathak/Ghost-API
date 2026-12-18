@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="GhostAPI helps people map data exposure and prepare privacy deletion requests locally in the browser."/>
 <title>GhostAPI — Erase Your Digital Footprint, Free</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
@@ -132,16 +133,19 @@ select option{background:#0a1628}
 .idea-card p{font-size:12px;color:var(--muted);line-height:1.5}
 
 @media(max-width:720px){.shell{grid-template-columns:1fr}.side{display:none}.g2{grid-template-columns:1fr}}
+.skip-link{position:absolute;left:-9999px;top:10px;z-index:300;background:var(--text);color:var(--bg);padding:8px 12px;border-radius:6px}
+.skip-link:focus{left:10px}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 
-<nav>
+<nav aria-label="Primary navigation">
   <div class="logo" onclick="goLanding()">Ghost<span>API</span><sub>free</sub></div>
   <button class="btn-nav" onclick="openApp()">Open app →</button>
 </nav>
 
-<div id="landing">
+<div id="main" role="main">
 <div class="hero">
   <div class="chip">Free & Private — No ads, no tracking</div>
   <h1>Delete yourself from <em>the internet.</em></h1>
