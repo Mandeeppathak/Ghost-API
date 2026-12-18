@@ -46,9 +46,11 @@ Since this app is bundled into just one self-contained web page, setup is incred
 3. Boom! You have a secure, live web link (like `https://yourname.netlify.app`).
 
 ### Option 2: GitHub Pages
-1. Push this file to a new public GitHub repository.
+1. Open this repository on GitHub.
 2. Head over to **Settings** > **Pages**.
-3. Turn on deployment from your branch, save, and you are good to go.
+3. Under **Build and deployment**, select **Deploy from a branch**.
+4. Choose the `main` branch and `/ (root)` folder, then save.
+5. Use the Pages URL shown in the deployment status.
 
 ---
 
