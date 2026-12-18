@@ -2,7 +2,7 @@
 
 Ever wonder who has your data? GhostAPI is a completely free, open-source privacy tool designed to map out your digital footprint and help you erase it in minutes instead of weeks. 
 
-The best part? It runs entirely inside your browser. **No databases, no analytics, and zero tracking — your data never leaves your computer.**
+The interface runs in your browser and has no GhostAPI application server or account system. **When you use an AI feature, the text you submit and your API key are sent directly from your browser to the AI provider you selected.** The provider processes that data under its own terms. API keys are saved in the browser's `localStorage`; they are not encrypted, so avoid saving them on shared or untrusted devices.
 
 ---
 
@@ -20,7 +20,7 @@ The best part? It runs entirely inside your browser. **No databases, no analytic
 GhostAPI uses a smart **Bring Your Own Key (BYOK)** serverless approach. Instead of channeling your personal details through a hidden backend server, the app links directly from your browser sandbox to your chosen AI provider:
 
 - **The UI Stack:** Handcrafted utilizing lightweight HTML5, dynamic CSS variables with a dark blue glow, and clean, native JavaScript.
-- **Local Settings:** Your operational profiles and keys are securely remembered inside your personal browser `localStorage`.
+- **Local Settings:** Your selected provider, model, and API keys are remembered in browser `localStorage`.
 - **Supported Foundations:** Take your pick! The tool supports **Anthropic Claude**, **OpenAI GPT**, **Groq**, and **Google Gemini** (featuring an automated model fallback utility).
 
 ---
