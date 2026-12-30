@@ -402,6 +402,32 @@ let provider=localStorage.getItem('ghost_provider')||'anthropic';
 let model=localStorage.getItem('ghost_model')||'claude-haiku-4-5-20251001';
 let apiKey=localStorage.getItem('ghost_key_'+provider)||'';
 
+function escapeHTML(value){
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
+  })[char]);
+}
+
+function parseAIJson(text){
+  const cleaned=text.replace(/```(?:json)?/gi,'').trim();
+  try{return JSON.parse(cleaned);}
+  catch{
+    const start=cleaned.indexOf('{');
+    const end=cleaned.lastIndexOf('}');
+    if(start>=0&&end>start)return JSON.parse(cleaned.slice(start,end+1));
+    throw new Error('The AI returned an invalid JSON response.');
+  }
+}
+
+async function readProviderResponse(response){
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){
+    const message=data?.error?.message||data?.message||`Request failed (${response.status})`;
+    throw new Error(message);
+  }
+  return data;
+}
+
 function openApp(){document.getElementById('landing').style.display='none';document.getElementById('app').style.display='block';refreshBanners();buildChecklist();}
 function goLanding(){document.getElementById('landing').style.display='block';document.getElementById('app').style.display='none';}
 function showPg(id,el){document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));document.getElementById('pg-'+id).classList.add('on');if(el)el.classList.add('on');}
@@ -438,20 +464,20 @@ async function callAI(system,userMsg){
   if(!apiKey)throw new Error('no_key');
   if(provider==='anthropic'){
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},body:JSON.stringify({model,max_tokens:1500,system,messages:[{role:'user',content:userMsg}]})});
-    const d=await r.json();if(d.error)throw new Error(d.error.message);return d.content[0].text;
+    const d=await readProviderResponse(r);if(!d.content?.[0]?.text)throw new Error('Anthropic returned an empty response.');return d.content[0].text;
   }
   if(provider==='openai'){
     const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:userMsg}]})});
-    const d=await r.json();if(d.error)throw new Error(d.error.message);return d.choices[0].message.content;
+    const d=await readProviderResponse(r);if(!d.choices?.[0]?.message?.content)throw new Error('OpenAI returned an empty response.');return d.choices[0].message.content;
   }
   if(provider==='gemini'){
     const m=await resolveGemini();
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:system+'\n\n'+userMsg}]}],generationConfig:{maxOutputTokens:1500}})});
-    const d=await r.json();if(d.error)throw new Error(d.error.message);return d.candidates[0].content.parts[0].text;
+    const d=await readProviderResponse(r);const text=d.candidates?.[0]?.content?.parts?.[0]?.text;if(!text)throw new Error('Gemini returned an empty response.');return text;
   }
   if(provider==='groq'){
     const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:userMsg}]})});
-    const d=await r.json();if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return d.choices[0].message.content;
+    const d=await readProviderResponse(r);if(!d.choices?.[0]?.message?.content)throw new Error('Groq returned an empty response.');return d.choices[0].message.content;
   }
 }
 
@@ -469,7 +495,7 @@ For each exposure, provide 2-3 specific actionable fixes in the fixes array.`;
   const msg=raw?`Analyze for ${name}:\n${raw}`:`No data provided. List common digital exposure risks for an average Indian internet user named ${name}.`;
   try{
     const txt=await callAI(sys,msg);
-    const data=JSON.parse(txt.replace(/```json|```/g,'').trim());
+    const data=parseAIJson(txt);
     renderScan(data);
   }catch(e){
     document.getElementById('scan-out').innerHTML=`<div class="err">Error: ${e.message==='no_key'?'No API key — go to Settings.':e.message}</div>`;
@@ -480,15 +506,15 @@ For each exposure, provide 2-3 specific actionable fixes in the fixes array.`;
 
 function renderScan(d){
   const rc={High:'rH',Medium:'rM',Low:'rL'}[d.riskLevel]||'rL';
-  let h=`<div class="risk-strip ${rc}"><div class="rl">${d.riskLevel} Risk · ${d.riskScore}/100</div><p style="font-size:13px;color:var(--muted);margin-top:4px">${d.summary}</p></div>`;
+  let h=`<div class="risk-strip ${rc}"><div class="rl">${escapeHTML(d.riskLevel)} Risk · ${escapeHTML(d.riskScore)}/100</div><p style="font-size:13px;color:var(--muted);margin-top:4px">${escapeHTML(d.summary)}</p></div>`;
   (d.exposures||[]).sort((a,b)=>({High:0,Medium:1,Low:2}[a.priority]-{High:0,Medium:1,Low:2}[b.priority])).forEach(e=>{
     const bc={High:'bH',Medium:'bM',Low:'bL'}[e.priority];
-    const fixes=(e.fixes||[]).map(f=>`<div class="fix-item">${f}</div>`).join('');
+    const fixes=(e.fixes||[]).map(f=>`<div class="fix-item">${escapeHTML(f)}</div>`).join('');
     h+=`<div class="rcard">
-      <span class="badge ${bc}">${e.priority}</span> <span style="font-size:11px;color:var(--muted)">${e.category}</span>
-      <h4>${e.source}</h4>
-      <p style="margin-bottom:8px">${e.detail}</p>
-      <p style="color:var(--accent);font-size:12px;margin-bottom:${fixes?'8px':'0'}">→ ${e.action}</p>
+      <span class="badge ${bc}">${escapeHTML(e.priority)}</span> <span style="font-size:11px;color:var(--muted)">${escapeHTML(e.category)}</span>
+      <h4>${escapeHTML(e.source)}</h4>
+      <p style="margin-bottom:8px">${escapeHTML(e.detail)}</p>
+      <p style="color:var(--accent);font-size:12px;margin-bottom:${fixes?'8px':'0'}">→ ${escapeHTML(e.action)}</p>
       ${fixes?`<div class="fix-box"><div class="fix-title">How to fix this</div>${fixes}</div>`:''}
     </div>`;
   });
@@ -519,15 +545,17 @@ async function doEmail(){
     const body=lines.filter(l=>!l.startsWith('SUBJECT:')).join('\n').trim();
     document.getElementById('email-out').innerHTML=`<div style="margin-top:16px">
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px">SUBJECT</div>
-      <div class="rcard" style="padding:10px 14px;font-size:14px;margin-bottom:10px">${subj}</div>
+      <div class="rcard" id="email-subject" style="padding:10px 14px;font-size:14px;margin-bottom:10px"></div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px">BODY</div>
-      <div class="email-out" id="email-body">${body}</div>
+      <div class="email-out" id="email-body"></div>
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="cbtn" onclick="cp('email-body',this)">Copy body</button>
-        <button class="cbtn" onclick="cpBoth('${subj.replace(/'/g,"\\'")}','email-body',this)">Copy subject + body</button>
+        <button class="cbtn" onclick="cpBoth('email-subject','email-body',this)">Copy subject + body</button>
       </div>
-      <p style="font-size:11px;color:var(--muted2);margin-top:8px">Legal basis: ${law}</p>
+      <p style="font-size:11px;color:var(--muted2);margin-top:8px">Legal basis: ${escapeHTML(law)}</p>
     </div>`;
+    document.getElementById('email-subject').textContent=subj;
+    document.getElementById('email-body').textContent=body;
   }catch(e){document.getElementById('email-out').innerHTML=`<div class="err">Error: ${e.message}</div>`;}
   document.getElementById('email-btn').disabled=false;
   document.getElementById('email-load').style.display='none';
@@ -570,7 +598,7 @@ function buildChecklist(){
 }
 
 function cp(id,btn){navigator.clipboard.writeText(document.getElementById(id).textContent);btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy body',2000);}
-function cpBoth(s,id,btn){navigator.clipboard.writeText('Subject: '+s+'\n\n'+document.getElementById(id).textContent);btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy subject + body',2000);}
+function cpBoth(subjectId,id,btn){navigator.clipboard.writeText('Subject: '+document.getElementById(subjectId).textContent+'\n\n'+document.getElementById(id).textContent);btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy subject + body',2000);}
 
 (function init(){
   document.querySelectorAll('.provider-block').forEach(b=>b.style.display='none');
